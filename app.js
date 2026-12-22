@@ -41,7 +41,7 @@ function el(tag, attrs = {}, ...kids) {
   for (const c of kids.flat()) if (c != null) n.append(c.nodeType ? c : document.createTextNode(c));
   return n;
 }
-const mount = (...nodes) => { view.replaceChildren(...nodes); view.firstChild?.classList?.add('fade'); window.scrollTo(0, 0); };
+const mount = (...nodes) => { view.replaceChildren(...nodes.filter(Boolean)); view.firstChild?.classList?.add('fade'); window.scrollTo(0, 0); };
 
 // ---------- Navegación ----------
 let tab = 'hoy';
@@ -231,7 +231,9 @@ function viewHistorial() {
 
 // ---------- AJUSTES ----------
 let deferred = null;
-window.addEventListener('beforeinstallprompt', (ev) => { ev.preventDefault(); deferred = ev; $('#installBtn').hidden = false; });
+// true si ya está instalada y abierta como app (Android, escritorio e iOS)
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: window-controls-overlay)').matches || navigator.standalone === true;
+window.addEventListener('beforeinstallprompt', (ev) => { ev.preventDefault(); deferred = ev; if (!isStandalone()) $('#installBtn').hidden = false; });
 $('#installBtn').addEventListener('click', async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; $('#installBtn').hidden = true; });
 window.addEventListener('appinstalled', () => { $('#installBtn').hidden = true; });
 
@@ -253,9 +255,11 @@ function viewAjustes() {
   mount(
     el('h1', {}, 'Ajustes'),
     el('div', { class: 'card' }, el('b', {}, '🔔 Recordatorio diario'), el('p', { class: 'mut' }, 'Elige tu hora. Se abre tu app de calendario con el evento diario listo: solo toca Guardar. El calendario sí avisa aunque la app esté cerrada.'), time,
-      el('button', { class: 'ghost', style: 'width:100%', onclick: addGoogleCalendar }, '📅 Añadir a Google Calendar'),
-      el('button', { class: 'ghost', style: 'width:100%', onclick: addIcs }, '🍎 Añadir a Calendario de iPhone, Mac u Outlook')),
-    el('div', { class: 'card' }, el('b', {}, '📲 Instalar'), el('p', { class: 'mut' }, isIOS ? 'En iPhone: toca Compartir y luego "Añadir a pantalla de inicio".' : 'Usa el botón "Instalar app" de arriba, o el menú del navegador: "Instalar" o "Añadir a pantalla de inicio".')),
+      el('button', { class: 'btn', style: 'margin-top:10px', onclick: addNative }, '📅 Añadir a mi Calendario'),
+      el('p', { class: 'mut', style: 'margin:10px 0 0' }, 'Otras opciones:'),
+      el('button', { class: 'ghost', style: 'width:100%', onclick: addIcs }, 'Descargar archivo .ics (iPhone, Mac, Outlook)'),
+      el('button', { class: 'ghost', style: 'width:100%', onclick: addGoogleCalendar }, 'Abrir en Google Calendar web')),
+    isStandalone() ? null : el('div', { class: 'card' }, el('b', {}, '📲 Instalar'), el('p', { class: 'mut' }, isIOS ? 'En iPhone: toca Compartir y luego "Añadir a pantalla de inicio".' : 'Usa el botón "Instalar app" de arriba, o el menú del navegador: "Instalar" o "Añadir a pantalla de inicio".')),
     el('div', { class: 'card' }, el('b', {}, '🔒 Tus datos'), el('p', { class: 'mut' }, 'Todo se guarda solo en este dispositivo. No hay cuenta ni servidor. Haz una copia de vez en cuando, sobre todo si cambias de teléfono.'),
       el('button', { class: 'ghost', style: 'width:100%', onclick: exportData }, 'Exportar copia (JSON)'),
       el('button', { class: 'ghost', style: 'width:100%', onclick: () => file.click() }, 'Importar copia'), file,
@@ -277,7 +281,33 @@ const buildIcs = () => {
 };
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-// Abre Google Calendar (en Android abre la app de Calendario) con el evento diario ya cargado
+// Android: abre directamente la app de Calendario con el evento diario cargado (intent nativo)
+function addAndroidCalendar() {
+  const [h, m] = settings.time.split(':').map(Number);
+  const start = new Date(); start.setHours(h, m, 0, 0);
+  if (start.getTime() < Date.now()) start.setDate(start.getDate() + 1);
+  const e = encodeURIComponent;
+  const intent = 'intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/event'
+    + ';S.title=' + e('Rumbo: tu examen del día')
+    + ';S.description=' + e('2 minutos para revisar tu día y ajustar el rumbo.')
+    + ';l.beginTime=' + start.getTime() + ';l.endTime=' + (start.getTime() + 5 * 60000)
+    + ';S.rrule=' + e('FREQ=DAILY') + ';B.allDay=false;end';
+  let opened = false;
+  const onHide = () => { if (document.hidden) opened = true; };
+  document.addEventListener('visibilitychange', onHide);
+  location.href = intent;
+  // Si no se abrió ninguna app (por ejemplo, un navegador que bloquea intents), descargamos el archivo .ics
+  setTimeout(() => { document.removeEventListener('visibilitychange', onHide); if (!opened) addIcs(); }, 1800);
+}
+
+// Un solo botón que elige lo mejor para cada dispositivo
+function addNative() {
+  if (/android/i.test(navigator.userAgent)) return addAndroidCalendar();
+  if (isIOS()) return addIcs();
+  return addGoogleCalendar();
+}
+
+// Abre Google Calendar en el navegador con el evento diario ya cargado
 function addGoogleCalendar() {
   const [h, m] = settings.time.split(':').map(Number);
   const d = today().replaceAll('-', '');
@@ -301,5 +331,23 @@ function addIcs() {
 }
 
 // ---------- Arranque ----------
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// Actualizaciones: busca versión nueva al abrir, al volver a la app y cada hora. Avisa sin interrumpir lo que estás haciendo.
+function showUpdate() {
+  if ($('#updateBar')) return;
+  const bar = el('div', { id: 'updateBar', role: 'status', class: 'update' },
+    el('span', {}, '✨ Hay una versión nueva de Rumbo'),
+    el('button', { class: 'btn small', type: 'button', onclick: () => location.reload() }, 'Actualizar'),
+    el('button', { class: 'x', type: 'button', 'aria-label': 'Cerrar', onclick: () => bar.remove() }, '×'));
+  document.body.append(bar);
+}
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    const check = () => reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+    setInterval(check, 60 * 60 * 1000);
+  }).catch(() => {});
+  // Se dispara cuando un service worker nuevo toma el control (solo si ya había uno antes: no es la primera instalación)
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) showUpdate(); });
+}
 go('hoy');

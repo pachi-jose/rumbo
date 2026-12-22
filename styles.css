@@ -51,3 +51,7 @@ textarea:focus,input:focus{outline:none;border-color:var(--gold)}
 .fade{animation:f .25s ease}
 @keyframes f{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.fade{animation:none}}
+.update{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:536px;margin:0 auto;display:flex;align-items:center;gap:10px;background:#2a3f6e;border:1px solid var(--gold);border-radius:14px;padding:10px 12px;box-shadow:0 6px 24px #0008;z-index:10}
+.update span{flex:1;font-size:15px}
+.update .btn{width:auto;margin:0;padding:8px 14px;min-height:40px}
+.update .x{background:none;border:0;font-size:24px;color:var(--mut);padding:0 4px}
