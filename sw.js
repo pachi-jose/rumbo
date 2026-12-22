@@ -1,4 +1,4 @@
-const CACHE = 'rumbo-v6';
+const CACHE = 'rumbo-v7';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'data.js', 'insights.js', 'manifest.json', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {

@@ -281,19 +281,32 @@ const buildIcs = () => {
 };
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-// Android: una web no puede crear eventos directamente (Chrome bloquea los intents de Calendario).
-// Lo mas cercano es el menu Compartir con el archivo .ics: al elegir Calendario se abre ya con el evento listo.
-async function addAndroidCalendar() {
-  const file = new File([buildIcs()], 'rumbo-recordatorio.ics', { type: 'text/calendar' });
-  try {
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: 'Rumbo: tu examen del día' });
-      return;
-    }
-  } catch (err) {
-    if (err && err.name === 'AbortError') return; // el usuario cerró el menú
-  }
-  addIcs();
+// Parametros del evento diario para los enlaces de Google Calendar
+function gcalQuery() {
+  const [h, m] = settings.time.split(':').map(Number);
+  const d = today().replaceAll('-', '');
+  const end = new Date(2000, 0, 1, h, m + 5);
+  const f = (hh, mm) => pad(hh) + pad(mm) + '00';
+  return new URLSearchParams({
+    action: 'TEMPLATE', text: 'Rumbo: tu examen del día',
+    details: '2 minutos para revisar tu día y ajustar el rumbo. https://rumbo.wopulab.com',
+    dates: d + 'T' + f(h, m) + '/' + d + 'T' + f(end.getHours(), end.getMinutes()),
+    recur: 'RRULE:FREQ=DAILY', ctz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  }).toString();
+}
+
+// Android: abre la app Google Calendar (no el navegador) en la pantalla de nuevo evento, usando el enlace
+// que esa app declara como abrible desde web. Si no esta instalada, Chrome abre Google Calendar web.
+function addAndroidCalendar() {
+  const q = gcalQuery();
+  const web = 'https://calendar.google.com/calendar/render?' + q;
+  const intent = 'intent://www.google.com/calendar/event?' + q + '#Intent;scheme=https;package=com.google.android.calendar;S.browser_fallback_url=' + encodeURIComponent(web) + ';end';
+  let left = false;
+  const onHide = () => { if (document.hidden) left = true; };
+  document.addEventListener('visibilitychange', onHide);
+  location.href = intent;
+  // Si no pasa nada (navegador que bloquea intents), caemos al archivo .ics
+  setTimeout(() => { document.removeEventListener('visibilitychange', onHide); if (!left && !document.hidden) addIcs(); }, 2500);
 }
 
 // Un solo botón que elige lo mejor para cada dispositivo
@@ -305,17 +318,7 @@ function addNative() {
 
 // Abre Google Calendar en el navegador con el evento diario ya cargado
 function addGoogleCalendar() {
-  const [h, m] = settings.time.split(':').map(Number);
-  const d = today().replaceAll('-', '');
-  const end = new Date(2000, 0, 1, h, m + 5);
-  const f = (hh, mm) => pad(hh) + pad(mm) + '00';
-  const q = new URLSearchParams({
-    action: 'TEMPLATE', text: 'Rumbo: tu examen del día',
-    details: '2 minutos para revisar tu día y ajustar el rumbo. https://rumbo.wopulab.com',
-    dates: d + 'T' + f(h, m) + '/' + d + 'T' + f(end.getHours(), end.getMinutes()),
-    recur: 'RRULE:FREQ=DAILY', ctz: Intl.DateTimeFormat().resolvedOptions().timeZone,
-  });
-  window.open('https://calendar.google.com/calendar/render?' + q.toString(), '_blank', 'noopener');
+  window.open('https://calendar.google.com/calendar/render?' + gcalQuery(), '_blank', 'noopener');
 }
 
 // iPhone, Mac y Outlook: abre el archivo .ics para que el sistema ofrezca guardarlo en Calendario
