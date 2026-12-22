@@ -281,23 +281,19 @@ const buildIcs = () => {
 };
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-// Android: abre directamente la app de Calendario con el evento diario cargado (intent nativo)
-function addAndroidCalendar() {
-  const [h, m] = settings.time.split(':').map(Number);
-  const start = new Date(); start.setHours(h, m, 0, 0);
-  if (start.getTime() < Date.now()) start.setDate(start.getDate() + 1);
-  const e = encodeURIComponent;
-  const intent = 'intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/event'
-    + ';S.title=' + e('Rumbo: tu examen del día')
-    + ';S.description=' + e('2 minutos para revisar tu día y ajustar el rumbo.')
-    + ';l.beginTime=' + start.getTime() + ';l.endTime=' + (start.getTime() + 5 * 60000)
-    + ';S.rrule=' + e('FREQ=DAILY') + ';B.allDay=false;end';
-  let opened = false;
-  const onHide = () => { if (document.hidden) opened = true; };
-  document.addEventListener('visibilitychange', onHide);
-  location.href = intent;
-  // Si no se abrió ninguna app (por ejemplo, un navegador que bloquea intents), descargamos el archivo .ics
-  setTimeout(() => { document.removeEventListener('visibilitychange', onHide); if (!opened) addIcs(); }, 1800);
+// Android: una web no puede crear eventos directamente (Chrome bloquea los intents de Calendario).
+// Lo mas cercano es el menu Compartir con el archivo .ics: al elegir Calendario se abre ya con el evento listo.
+async function addAndroidCalendar() {
+  const file = new File([buildIcs()], 'rumbo-recordatorio.ics', { type: 'text/calendar' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Rumbo: tu examen del día' });
+      return;
+    }
+  } catch (err) {
+    if (err && err.name === 'AbortError') return; // el usuario cerró el menú
+  }
+  addIcs();
 }
 
 // Un solo botón que elige lo mejor para cada dispositivo
