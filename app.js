@@ -252,8 +252,9 @@ function viewAjustes() {
   });
   mount(
     el('h1', {}, 'Ajustes'),
-    el('div', { class: 'card' }, el('b', {}, '🔔 Recordatorio diario'), el('p', { class: 'mut' }, 'Elige tu hora. Te lo agrego a tu calendario, que sí avisa aunque la app esté cerrada.'), time,
-      el('button', { class: 'ghost', style: 'width:100%', onclick: downloadIcs }, 'Añadir recordatorio al calendario')),
+    el('div', { class: 'card' }, el('b', {}, '🔔 Recordatorio diario'), el('p', { class: 'mut' }, 'Elige tu hora. Se abre tu app de calendario con el evento diario listo: solo toca Guardar. El calendario sí avisa aunque la app esté cerrada.'), time,
+      el('button', { class: 'ghost', style: 'width:100%', onclick: addGoogleCalendar }, '📅 Añadir a Google Calendar'),
+      el('button', { class: 'ghost', style: 'width:100%', onclick: addIcs }, '🍎 Añadir a Calendario de iPhone, Mac u Outlook')),
     el('div', { class: 'card' }, el('b', {}, '📲 Instalar'), el('p', { class: 'mut' }, isIOS ? 'En iPhone: toca Compartir y luego "Añadir a pantalla de inicio".' : 'Usa el botón "Instalar app" de arriba, o el menú del navegador: "Instalar" o "Añadir a pantalla de inicio".')),
     el('div', { class: 'card' }, el('b', {}, '🔒 Tus datos'), el('p', { class: 'mut' }, 'Todo se guarda solo en este dispositivo. No hay cuenta ni servidor. Haz una copia de vez en cuando, sobre todo si cambias de teléfono.'),
       el('button', { class: 'ghost', style: 'width:100%', onclick: exportData }, 'Exportar copia (JSON)'),
@@ -269,11 +270,33 @@ function exportData() {
   document.body.append(a); a.click(); a.remove();
 }
 
-function downloadIcs() {
+const buildIcs = () => {
   const [h, m] = settings.time.split(':');
   const d = today().replaceAll('-', '');
-  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Rumbo//ES', 'BEGIN:VEVENT', `UID:rumbo-${Date.now()}@rumbo`, `DTSTAMP:${d}T000000Z`, `DTSTART:${d}T${h}${m}00`, 'DURATION:PT5M', 'RRULE:FREQ=DAILY', 'SUMMARY:Rumbo: tu examen del día', 'DESCRIPTION:2 minutos para revisar tu día y ajustar el rumbo.', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Rumbo', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-  const a = el('a', { href: URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })), download: 'rumbo-recordatorio.ics' });
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Rumbo//ES', 'BEGIN:VEVENT', 'UID:rumbo-recordatorio@rumbo', 'DTSTAMP:' + d + 'T000000Z', 'DTSTART:' + d + 'T' + h + m + '00', 'DURATION:PT5M', 'RRULE:FREQ=DAILY', 'SUMMARY:Rumbo: tu examen del día', 'DESCRIPTION:2 minutos para revisar tu día y ajustar el rumbo. https://rumbo.wopulab.com', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Rumbo', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+};
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+// Abre Google Calendar (en Android abre la app de Calendario) con el evento diario ya cargado
+function addGoogleCalendar() {
+  const [h, m] = settings.time.split(':').map(Number);
+  const d = today().replaceAll('-', '');
+  const end = new Date(2000, 0, 1, h, m + 5);
+  const f = (hh, mm) => pad(hh) + pad(mm) + '00';
+  const q = new URLSearchParams({
+    action: 'TEMPLATE', text: 'Rumbo: tu examen del día',
+    details: '2 minutos para revisar tu día y ajustar el rumbo. https://rumbo.wopulab.com',
+    dates: d + 'T' + f(h, m) + '/' + d + 'T' + f(end.getHours(), end.getMinutes()),
+    recur: 'RRULE:FREQ=DAILY', ctz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  });
+  window.open('https://calendar.google.com/calendar/render?' + q.toString(), '_blank', 'noopener');
+}
+
+// iPhone, Mac y Outlook: abre el archivo .ics para que el sistema ofrezca guardarlo en Calendario
+function addIcs() {
+  const url = URL.createObjectURL(new Blob([buildIcs()], { type: 'text/calendar;charset=utf-8' }));
+  if (isIOS()) { location.href = url; return; }
+  const a = el('a', { href: url, download: 'rumbo-recordatorio.ics' });
   document.body.append(a); a.click(); a.remove();
 }
 
