@@ -1,0 +1,17 @@
+{
+  "name": "Rumbo · tu examen del día",
+  "short_name": "Rumbo",
+  "description": "Revisa tu día en 2 minutos, descubre tus patrones y corrige el rumbo.",
+  "lang": "es",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1830",
+  "theme_color": "#0b1830",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
