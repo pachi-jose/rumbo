@@ -6,7 +6,7 @@ const root = dirname(fileURLToPath(import.meta.url));
 let fails = 0;
 const ok = (c, m) => { console.log((c ? 'OK   ' : 'FALLA ') + m); if (!c) fails++; };
 
-const m = JSON.parse(readFileSync(join(root, 'manifest.webmanifest'), 'utf8'));
+const m = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'));
 for (const k of ['name', 'short_name', 'start_url', 'scope', 'display', 'background_color', 'theme_color', 'icons'])
   ok(m[k] !== undefined && m[k] !== '', `manifest.${k}`);
 ok(m.display === 'standalone', 'display standalone');

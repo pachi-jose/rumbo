@@ -6,7 +6,7 @@ Rumbo es una PWA en español para hacer tu examen del día en 2 minutos, descubr
 
 - `index.html`, `styles.css`, `app.js`, `data.js`, `insights.js`: la app
 - `sw.js`: service worker (caché offline)
-- `manifest.webmanifest` e `icons/`: datos de instalación
+- `manifest.json` e `icons/`: datos de instalación
 - `_headers`: reglas de caché y seguridad (Netlify y Cloudflare Pages)
 - `404.html`, `robots.txt`: páginas auxiliares
 - `verify-pwa.mjs`: comprobación rápida de la PWA

@@ -44,6 +44,6 @@ await pg.screenshot({ path: 'shot-hecho.png' });
 await pg.click('button[data-tab=patrones]'); await pg.screenshot({ path: 'shot-patrones.png', fullPage: true });
 await pg.click('button[data-tab=historial]'); await pg.click('button[data-tab=ajustes]'); await pg.screenshot({ path: 'shot-ajustes.png' });
 const sw = await pg.evaluate(async () => (await navigator.serviceWorker.getRegistration()) ? 'sw-ok' : 'sw-none');
-const man = await pg.evaluate(() => fetch('manifest.webmanifest').then((r) => r.status));
+const man = await pg.evaluate(() => fetch('manifest.json').then((r) => r.status));
 console.log('errors:', errs, sw, 'manifest', man);
 await b.close(); srv.close();
